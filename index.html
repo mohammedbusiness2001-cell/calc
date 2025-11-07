@@ -1,1 +1,203 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Calculator</title>
+    <!-- Tailwind via CDN (v4 browser) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  </head>
+  <body class="min-h-screen bg-neutral-900 text-white flex items-center justify-center p-4">
+    <main class="w-full max-w-sm">
+      <!-- الحاسبة -->
+      <section class="rounded-3xl overflow-hidden shadow-2xl bg-neutral-800">
+        <!-- العنوان -->
+        <header class="px-6 py-4 bg-neutral-800 border-b border-neutral-700">
+          <h1 class="text-center text-xl font-semibold">Calculator</h1>
+        </header>
 
+        <!-- الشاشة -->
+        <div id="display" class="px-6 py-5 bg-neutral-800">
+          <div id="expr" class="text-right text-neutral-400 text-sm overflow-x-auto whitespace-nowrap">0</div>
+          <div class="flex items-center justify-end gap-2 mt-1">
+            <span class="text-orange-400">=</span>
+            <div id="result" class="text-right text-2xl font-semibold overflow-x-auto whitespace-nowrap">0</div>
+          </div>
+        </div>
+
+        <!-- لوحة الأزرار -->
+        <div class="grid grid-cols-4 gap-2 p-4 bg-neutral-800">
+          <!-- الصف العلوي -->
+          <button data-key="%" class="btn">%</button>
+          <button data-key="(" class="btn">(</button>
+          <button data-key=")" class="btn">)</button>
+          <button data-key="÷" class="btn-alt">÷</button>
+
+          <button data-key="sqrt" class="btn">√x</button>
+          <button data-key="pow2" class="btn">x²</button>
+          <button data-key="." class="btn">.</button>
+          <button data-key="×" class="btn-alt">×</button>
+
+          <button data-key="7" class="btn">7</button>
+          <button data-key="8" class="btn">8</button>
+          <button data-key="9" class="btn">9</button>
+          <button data-key="-" class="btn-alt">−</button>
+
+          <button data-key="4" class="btn">4</button>
+          <button data-key="5" class="btn">5</button>
+          <button data-key="6" class="btn">6</button>
+          <button data-key="+" class="btn-alt">+</button>
+
+          <button data-key="1" class="btn">1</button>
+          <button data-key="2" class="btn">2</button>
+          <button data-key="3" class="btn">3</button>
+          <button data-key="bksp" class="btn-alt">⌫</button>
+
+          <button data-key="AC" class="btn-ac col-span-1">AC</button>
+          <button data-key="0" class="btn">0</button>
+          <button data-key="sign" class="btn">±</button>
+          <button data-key="=" class="btn-eq">=</button>
+        </div>
+      </section>
+    </main>
+
+    <style>
+      /* أزرار عامة (مع Tailwind عبر classes) */
+      .btn{
+        @apply h-12 rounded-full bg-neutral-700 hover:bg-neutral-600 active:scale-95 transition text-base;
+      }
+      .btn-alt{
+        @apply h-12 rounded-full bg-neutral-700/80 hover:bg-neutral-600/80 active:scale-95 transition text-lg;
+      }
+      .btn-ac{
+        @apply h-12 rounded-full bg-neutral-700 hover:bg-neutral-600 active:scale-95 transition text-base;
+      }
+      .btn-eq{
+        @apply h-12 rounded-full bg-orange-500 hover:bg-orange-400 active:scale-95 transition text-xl font-semibold;
+      }
+    </style>
+
+    <script>
+      // عناصر الشاشة
+      const exprEl   = document.getElementById('expr');
+      const resultEl = document.getElementById('result');
+
+      // الحالة
+      let expr = "";     // التعبير الظاهر
+      let lastResult = 0; // آخر نتيجة ناجحة
+
+      // مساعدة: تحديث الشاشة
+      function render(){
+        exprEl.textContent   = expr || "0";
+        resultEl.textContent = calcPreview(expr);
+      }
+
+      // مساعدة: تنظيف وحساب آمن للتعبير
+      function evaluateExpression(raw){
+        if(!raw) return 0;
+
+        // تحويل الرموز إلى جافاسكربت
+        let s = raw
+          .replace(/÷/g, "/")
+          .replace(/×/g, "*")
+          .replace(/√\(/g, "Math.sqrt(");
+
+        // دعم إشارة الجذر عند رقم مباشرة: √9 -> Math.sqrt(9)
+        s = s.replace(/√(?=\d|\()/g, "Math.sqrt");
+
+        // استبدال النسبة المئوية: 50% -> (50/100)
+        s = s.replace(/(\d+(\.\d+)?)%/g, "($1/100)");
+
+        // منع أي محارف غير مسموح بها
+        if(!/^[0-9+\-*/().\s%Mathsqrt]*$/.test(s.replace(/Math\.sqrt/g,"Mathsqrt"))){
+          throw new Error("Invalid characters");
+        }
+
+        // حساب
+        // ملاحظة: يستخدم eval بعد تقييد المحارف وتحويل الدوال.
+        // هذا نهج مبسّط مناسب لتطبيق تدريبي.
+        // في المشاريع الكبيرة يفضّل مُحلّل (parser).
+        // eslint-disable-next-line no-eval
+        const val = eval(s);
+        if(typeof val !== "number" || !isFinite(val)) throw new Error("Math error");
+        return val;
+      }
+
+      // معاينة سريعة أثناء الكتابة
+      function calcPreview(raw){
+        try{
+          const v = evaluateExpression(raw);
+          lastResult = v;
+          return Number.isInteger(v) ? v : +v.toFixed(6);
+        }catch{
+          return 0;
+        }
+      }
+
+      // إدراج نص داخل التعبير
+      function insert(token){
+        switch(token){
+          case 'AC':
+            expr = "";
+            break;
+          case 'bksp':
+            expr = expr.slice(0, -1);
+            break;
+          case 'sqrt':
+            // نضيف √( ) ونضع المؤشر قبل القوس الختامي منطقياً (هنا فقط نضيف النص)
+            expr += "√(";
+            break;
+          case 'pow2':
+            // إذا آخر شيء رقم أو )، نضيف ^2 بأسلوب JS (**2)
+            if(/(\d|\))$/.test(expr)) expr += "**2";
+            else expr += "0**2";
+            break;
+          case 'sign':
+            // قلب إشارة آخر رقم: 12 -> (-12)
+            expr = toggleSign(expr);
+            break;
+          case '=':
+            try{
+              expr = String(evaluateExpression(expr));
+            }catch{
+              expr = "0";
+            }
+            break;
+          default:
+            expr += token;
+        }
+        render();
+      }
+
+      // قلب إشارة آخر رقم في التعبير
+      function toggleSign(s){
+        // ابحث عن آخر رقم متصل
+        const m = s.match(/(.*?)(\(?-?\d*\.?\d+)\s*$/);
+        if(!m) return s || "-0";
+        const head = m[1], num = m[2];
+        // إذا كان الرقم داخل قوس يبدأ بـ (-
+        if(/^\(-/.test(num)) return head + num.replace(/^\(-?/, "(").replace(/\)$/, "") ;
+        // إذا كان سالباً أزِل السالب، وإلا أضِف ( -num )
+        if(/^-\d/.test(num)) return head + num.replace(/^-/, "");
+        return head + "(-" + num + ")";
+      }
+
+      // أحداث الأزرار
+      document.querySelectorAll("[data-key]").forEach(btn=>{
+        btn.addEventListener("click", ()=> insert(btn.dataset.key));
+      });
+
+      // دعم لوحة المفاتيح (أساسيات)
+      document.addEventListener("keydown", (e)=>{
+        const k = e.key;
+        if(/[0-9.()+\-/*]/.test(k)) insert(k);
+        else if(k === "Enter") insert("=");
+        else if(k === "Backspace") insert("bksp");
+        else if(k === "%") insert("%");
+      });
+
+      // بداية
+      render();
+    </script>
+  </body>
+</html>
